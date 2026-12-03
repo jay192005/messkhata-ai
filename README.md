@@ -4,6 +4,7 @@ MessKhata AI reads photos of handwritten mess and tiffin attendance registers an
 
 - **Event:** Build with Gemini — Pune Metro Edition (GDG Pune & Maha Metro)
 - **Track:** Track 04 — Local Business and Creator Tools
+- **Developer:** Jay Gavali ([@jay192005](https://github.com/jay192005))
 - **Repository Status:** Stage 1 Architecture & Design Documentation *(Prototype code will be committed live during the December 5 Metro sprint)*
 
 ---
@@ -64,3 +65,62 @@ flowchart LR
     API -.->|"6. Bills & Confidence Flags"| UI
     UI -->|"7. Send Localized Reminder"| WA
     UI -.->|"8. Download Ledger"| CSV
+```
+
+---
+
+## Use Case & User Workflow
+
+![Use Case and Workflow Diagram](use_case_diagram.png)
+
+* **Primary Actor:** Mess Owner / Tiffin Vendor
+* **External Services:** Google Gemini 2.5 Flash API, WhatsApp Deep Links (`wa.me`), NPCI UPI URI (`upi://pay`)
+* **Human-in-the-Loop Control:** Any row marked `Medium` or `Low` confidence highlights the exact date column in question so the owner can verify and edit counts before sending a bill.
+
+---
+
+## Tech Stack
+
+* **AI Model & SDK:** `gemini-2.5-flash` via the official `google-genai` Python SDK with Pydantic `response_json_schema`
+* **Backend:** Python 3.11, FastAPI, Uvicorn, Pydantic
+* **Frontend:** Single-page HTML5, Tailwind CSS (CDN), Vanilla JavaScript (zero build step)
+* **Deployment:** Single Docker container hosted on Google Cloud Run (`asia-south1`)
+
+---
+
+## Repository Structure
+
+```text
+messkhata-ai/
+├── templates/
+│   └── index.html                        # Mobile-first ledger scanner & bill editor UI (Dec 5 sprint)
+├── main.py                               # FastAPI routes & Gemini 2.5 Flash vision pipeline (Dec 5 sprint)
+├── requirements.txt                      # Python dependencies (Dec 5 sprint)
+├── Dockerfile                            # Cloud Run container configuration (Dec 5 sprint)
+├── .env.example                          # Environment variable template (GEMINI_API_KEY)
+├── system_architecture_flow_diagram.png  # StarUML Component & Data Flow Diagram
+├── use_case_diagram.png                  # StarUML Use Case & Workflow Diagram
+└── README.md
+```
+
+---
+
+## Local Run & Cloud Run Deployment
+
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt
+
+# 2. Set your Gemini API key
+export GEMINI_API_KEY="your_api_key_here"
+
+# 3. Start the FastAPI server locally
+uvicorn main:app --reload --port 8080
+
+# 4. Deploy directly to Google Cloud Run
+gcloud run deploy messkhata-ai \
+  --source . \
+  --region asia-south1 \
+  --allow-unauthenticated \
+  --set-env-vars GEMINI_API_KEY="your_api_key_here"
+```
