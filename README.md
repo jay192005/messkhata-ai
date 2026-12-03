@@ -33,7 +33,7 @@ At the end of the month, counting 30 columns across dozens of pages takes hours.
 
 ## System Architecture & Data Flow
 
-![System Architecture and Data Flow](docs/system_architecture.png)
+![System Architecture and Data Flow](system_architecture_flow_diagram.png)
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#ffffff', 'primaryTextColor': '#000000', 'primaryBorderColor': '#000000', 'lineColor': '#000000', 'secondaryColor': '#ffffff', 'tertiaryColor': '#ffffff' }}}%%
