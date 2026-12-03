@@ -1,0 +1,66 @@
+# MessKhata AI
+
+MessKhata AI reads photos of handwritten mess and tiffin attendance registers and turns them into itemized monthly bills with one-tap Marathi, Hindi, or English WhatsApp payment reminders and UPI links.
+
+- **Event:** Build with Gemini — Pune Metro Edition (GDG Pune & Maha Metro)
+- **Track:** Track 04 — Local Business and Creator Tools
+- **Repository Status:** Stage 1 Architecture & Design Documentation *(Prototype code will be committed live during the December 5 Metro sprint)*
+
+---
+
+## Why We Are Building This
+
+Around Pune's student neighborhoods and IT hubs—from Savitribai Phule Pune University (SPPU) and Aundh to Balewadi, Wakad, and Hinjewadi—thousands of local messes and tiffin services track daily meals in ruled paper notebooks. During busy lunch and dinner hours, owners do not have time to type entries into accounting apps. Instead, they mark rows using quick shorthand:
+
+| Symbol | Meaning | Billing Rule |
+| :--- | :--- | :--- |
+| `✓`, `P`, `1`, `F` | Full Meal | Charged at full plate rate |
+| `H`, `½` | Half Meal | Charged at half plate rate |
+| `+1`, `G`, `2` | Guest / Extra Plate | Charged at guest/extra rate |
+| `✗`, `A`, `-`, `0` | Absent | No charge |
+
+At the end of the month, counting 30 columns across dozens of pages takes hours. Overwritten ticks, smudged ink, and manual addition errors lead to frequent billing arguments with regulars and delayed UPI collections.
+
+---
+
+## How It Works
+
+1. **Snap & Set Rates:** The mess owner takes a photo of a register page on their phone, confirms per-meal rates (for example, Full: `₹80`, Half: `₹50`, Guest: `₹90`), adds an optional UPI ID, and picks a language (`Marathi`, `Hindi`, or `English`).
+2. **Grid Parsing & Confidence Audit:** The FastAPI backend sends the image to **Gemini 2.5 Flash** using structured JSON outputs. Gemini reads customer names row by row, tallies each symbol across the date columns, and flags unclear or scratched-out cells with a short explanation instead of guessing silently.
+3. **Verify & Collect via WhatsApp + UPI:** The owner reviews the digital bill table, adjusts any flagged meal count with `+` or `-` buttons, exports a CSV copy, and taps **Send on WhatsApp** to open a pre-filled message containing the itemized bill and a clickable `upi://pay` link.
+
+---
+
+## System Architecture & Data Flow
+
+![System Architecture and Data Flow](docs/system_architecture.png)
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#ffffff', 'primaryTextColor': '#000000', 'primaryBorderColor': '#000000', 'lineColor': '#000000', 'secondaryColor': '#ffffff', 'tertiaryColor': '#ffffff' }}}%%
+flowchart LR
+    Owner(["Mess Owner<br/>(Mobile / Desktop)"])
+
+    subgraph Client["«boundary» Frontend Web App (index.html)"]
+        UI["• captureRegisterPhoto()<br/>• setMealRates(full, half, guest)<br/>• editFlaggedCounts()<br/>• triggerWhatsAppUPI()"]
+    end
+
+    subgraph CloudRun["«executionEnvironment» Google Cloud Run (asia-south1)"]
+        API["«component»<br/>FastAPI Server (main.py)<br/>• POST /api/scan-ledger<br/>• buildSystemPrompt()"]
+        Schema["«artifact»<br/>Pydantic JSON Schema<br/>• LedgerScanResult<br/>• CustomerBill"]
+    end
+
+    subgraph ExternalAI["«external» Google Gemini API"]
+        Gemini["«component»<br/>Gemini 2.5 Flash<br/>• parseHandwrittenGrid()<br/>• decodeSymbols(✓, H, X, +1)<br/>• auditAmbiguity()"]
+    end
+
+    WA["«external»<br/>WhatsApp & NPCI UPI<br/>(wa.me + upi://pay)"]
+    CSV["«artifact»<br/>Local CSV Export<br/>(messkhata_bill.csv)"]
+
+    Owner -->|"1. Snap Photo & Rates"| UI
+    UI -->|"2. Multipart Image + Config"| API
+    API -.->|"3. Validate Schema"| Schema
+    API -->|"4. Image + Prompt + Schema"| Gemini
+    Gemini -.->|"5. Structured Ledger JSON"| API
+    API -.->|"6. Bills & Confidence Flags"| UI
+    UI -->|"7. Send Localized Reminder"| WA
+    UI -.->|"8. Download Ledger"| CSV
